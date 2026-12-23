@@ -35,6 +35,35 @@ def _adapter() -> LangGraphAdapter:
     )
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        {},
+        {"output": None},
+        {"output": AIMessage(content="")},
+        {
+            "output": AIMessage(
+                content="",
+                tool_calls=[{"id": "call-1", "name": "lookup", "args": {}}],
+            )
+        },
+    ],
+)
+def test_model_end_without_text_releases_only_its_citation_run(data):
+    adapter = _adapter()
+    runs = {}
+    for run_id in ("finished", "active"):
+        adapter._handle_model_start({"run_id": run_id, "data": {}}, runs)
+    assert set(runs) == {"finished", "active"}
+
+    result = adapter._handle_model_end(
+        {"run_id": "finished", "data": data}, "session-1", "response-1", runs
+    )
+
+    assert result is None
+    assert set(runs) == {"active"}
+
+
 def test_model_start_builds_run_registry_for_stream_and_result():
     adapter = _adapter()
     source = CitationSource(
