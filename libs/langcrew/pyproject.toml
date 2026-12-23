@@ -48,7 +48,8 @@ dependencies = [
     "langmem",
     # Multi-agent communication protocol
     "mcp>=0.1.0",
-    "langchain-mcp-adapters>=0.1.11",
+    # Earlier releases can resolve with MCP 2 despite importing the v1 RequestContext.
+    "langchain-mcp-adapters>=0.3.2",
     # Web API and HTTP utilities
     "fastapi>=0.104.0",
     "uvicorn>=0.24.0",
