@@ -1064,27 +1064,12 @@ class LangGraphAdapter:
         """Handle model completion - send reasoning and content as separate messages."""
         output = event.get("data", {}).get("output")
         run_id = self._citation_run_id(event)
+        # Empty and tool-only completions also end the model run.
+        state = citation_runs.pop(run_id, None)
+        if not output:
+            return None
 
-        # Initialize default values
-        full_content = ""
-        full_reasoning = ""
-        tool_calls = []
-        usage_metadata = {}
-        # response_metadata = {}
-
-        # Extract complete information if output exists
-        if output:
-            message: AIMessage = output
-            full_content = self._extract_content(message)
-            full_reasoning = self._extract_reasoning(message)
-            tool_calls = getattr(message, "tool_calls", [])
-
-            if hasattr(message, "usage_metadata") and message.usage_metadata:
-                usage_metadata = message.usage_metadata
-
-            # if hasattr(message, "response_metadata") and message.response_metadata:
-            #     response_metadata = message.response_metadata
-
+        message: AIMessage = output
         if not message.content:
             if not message.tool_calls:
                 message.content = "END"
@@ -1092,8 +1077,11 @@ class LangGraphAdapter:
 
             return None
 
+        full_content = self._extract_content(message)
+        full_reasoning = self._extract_reasoning(message)
+        tool_calls = getattr(message, "tool_calls", [])
+        usage_metadata = getattr(message, "usage_metadata", None)
         citation_sources = []
-        state = citation_runs.pop(run_id, None)
         if state is not None:
             parsed = normalize_citation_content(full_content, state.registry)
             full_content = parsed.content
