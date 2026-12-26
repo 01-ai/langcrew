@@ -39,10 +39,7 @@ def normalize_citation_content(
     content: str,
     registry: CitationRegistry,
 ) -> CitationParseResult:
-    parser = CitationStreamParser(registry)
-    result = parser.feed(content)
-    parser.discard_buffer()
-    return result
+    return CitationStreamParser(registry).feed(content, final=True)
 
 
 def filter_citations(
@@ -87,7 +84,8 @@ class CitationStreamParser:
         self._buffer = ""
         self._used_source_ids: set[str] = set()
 
-    def feed(self, chunk: str) -> CitationParseResult:
+    def feed(self, chunk: str, *, final: bool = False) -> CitationParseResult:
+        """On the final chunk, emit partial prefixes but discard unclosed markers."""
         data = self._buffer + chunk
         self._buffer = ""
         output: list[str] = []
@@ -96,7 +94,7 @@ class CitationStreamParser:
         while data:
             marker_match = self._next_marker(data)
             if marker_match is None:
-                hold_length = self._partial_prefix_length(data)
+                hold_length = 0 if final else self._partial_prefix_length(data)
                 if hold_length:
                     output.append(data[:-hold_length])
                     self._buffer = data[-hold_length:]
@@ -108,7 +106,8 @@ class CitationStreamParser:
             output.append(data[:marker_index])
             marker_end = data.find(MARKER_SUFFIX, marker_index + len(marker_prefix))
             if marker_end < 0:
-                self._buffer = data[marker_index:]
+                if not final:
+                    self._buffer = data[marker_index:]
                 break
 
             raw_ids_start = (

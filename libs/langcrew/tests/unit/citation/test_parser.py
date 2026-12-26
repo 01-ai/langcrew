@@ -55,6 +55,30 @@ def test_stream_parser_buffers_split_marker_and_emits_sources_once():
     assert third.citation_sources == []
 
 
+@pytest.mark.parametrize("suffix", ["[", "[[", "[[C", "[[cita"])
+def test_normalization_preserves_literal_prefixes_at_end_of_input(suffix):
+    content = f"Reference [[{ONE_ID}]] followed by {suffix}"
+    result = normalize_citation_content(content, _registry())
+
+    assert result.content == f"Reference [[citation:{ONE_ID}]] followed by {suffix}"
+    assert [source["id"] for source in result.citation_sources] == [ONE_ID]
+
+
+@pytest.mark.parametrize("prefix", ["[[citation:", "[[C_"])
+def test_normalization_still_discards_unfinished_markers(prefix):
+    result = normalize_citation_content(f"Answer {prefix}unfinished", _registry())
+
+    assert result.content == "Answer "
+    assert result.citation_sources == []
+
+
+def test_final_chunk_flushes_a_literal_bracket_held_across_chunks():
+    parser = CitationStreamParser(_registry())
+
+    assert parser.feed("Open [").content == "Open "
+    assert parser.feed("", final=True).content == "["
+
+
 def test_stream_parser_preserves_ordinary_double_brackets():
     parser = CitationStreamParser(_registry())
 
