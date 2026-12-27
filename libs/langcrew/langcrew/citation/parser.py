@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from .ids import is_citation_source_id
 from .registry import CitationRegistry
 from .types import CitationParseResult, CitationSource
@@ -8,6 +10,7 @@ MARKER_PREFIX = "[[citation:"
 SHORTHAND_MARKER_PREFIX = "[[C_"
 MARKER_SUFFIX = "]]"
 _MARKER_PREFIXES = (MARKER_PREFIX, SHORTHAND_MARKER_PREFIX)
+_MARKER_START = re.compile("|".join(map(re.escape, _MARKER_PREFIXES)))
 
 
 def _parse_source_ids(raw_ids: str) -> list[str]:
@@ -93,9 +96,11 @@ class CitationStreamParser:
         output: list[str] = []
         sources_by_id: dict[str, dict] = {}
 
-        while data:
-            marker_match = self._next_marker(data)
+        offset = 0
+        while offset < len(data):
+            marker_match = _MARKER_START.search(data, offset)
             if marker_match is None:
+                data = data[offset:]
                 hold_length = self._partial_prefix_length(data)
                 if hold_length:
                     output.append(data[:-hold_length])
@@ -104,16 +109,16 @@ class CitationStreamParser:
                     output.append(data)
                 break
 
-            marker_index, marker_prefix = marker_match
-            output.append(data[:marker_index])
-            marker_end = data.find(MARKER_SUFFIX, marker_index + len(marker_prefix))
+            marker_index = marker_match.start()
+            output.append(data[offset:marker_index])
+            marker_end = data.find(MARKER_SUFFIX, marker_match.end())
             if marker_end < 0:
                 self._buffer = data[marker_index:]
                 break
 
             raw_ids_start = (
-                marker_index + len(MARKER_PREFIX)
-                if marker_prefix == MARKER_PREFIX
+                marker_match.end()
+                if marker_match.group() == MARKER_PREFIX
                 else marker_index + len("[[")
             )
             raw_ids = data[raw_ids_start:marker_end]
@@ -124,7 +129,7 @@ class CitationStreamParser:
                 if source_id not in self._used_source_ids:
                     self._used_source_ids.add(source_id)
                     sources_by_id[source_id] = source
-            data = data[marker_end + len(MARKER_SUFFIX) :]
+            offset = marker_end + len(MARKER_SUFFIX)
 
         return CitationParseResult(
             content="".join(output), citation_sources=list(sources_by_id.values())
@@ -132,15 +137,6 @@ class CitationStreamParser:
 
     def discard_buffer(self) -> None:
         self._buffer = ""
-
-    @staticmethod
-    def _next_marker(value: str) -> tuple[int, str] | None:
-        matches = [
-            (index, prefix)
-            for prefix in _MARKER_PREFIXES
-            if (index := value.find(prefix)) >= 0
-        ]
-        return min(matches, key=lambda match: match[0]) if matches else None
 
     @staticmethod
     def _partial_prefix_length(value: str) -> int:
