@@ -195,6 +195,39 @@ def test_langmem_adapter_uses_formal_protocol_and_preserves_original_artifact():
     assert public_artifact(result.artifact) == original_artifact
 
 
+def test_langmem_null_content_does_not_become_a_citation():
+    items = [
+        {"key": "missing", "value": None},
+        {"key": "nested", "value": {"content": None}},
+    ]
+    original = ToolMessage(content=json.dumps(items), tool_call_id="call-1")
+    result = CitationMiddleware().wrap_tool_call(
+        _request("search_user_memory"), lambda _: original
+    )
+
+    assert result is original
+
+
+def test_langmem_skips_null_artifact_content_but_keeps_other_sources():
+    items = [
+        {"key": "missing", "value": {"content": None}},
+        {"key": "valid", "value": "Available"},
+    ]
+    result = CitationMiddleware().wrap_tool_call(
+        _request("search_app_memory"),
+        lambda _: ToolMessage(
+            content=json.dumps(items), artifact=items, tool_call_id="call-1"
+        ),
+    )
+
+    missing, valid = json.loads(result.content)
+    assert missing == items[0]
+    assert valid["citation_id"] == citation_source_id("memory", "app:valid")
+    sources = result.artifact[CITATION_SOURCES_KEY]
+    assert [source["content"] for source in sources] == ["Available"]
+    assert public_artifact(result.artifact) == items
+
+
 def test_langmem_adapter_without_stable_identity_is_left_unchanged():
     content = json.dumps([{"value": {"content": "No stable key"}}])
     artifact = [{"value": {"content": "No stable key"}}]

@@ -36,9 +36,12 @@ class LangMemCitationToolAdapter(CitationToolAdapter):
             if isinstance(memory_value, dict) and "content" in memory_value:
                 source_name = memory_value.get("source_name", source_name)
                 memory_value = memory_value["content"]
+            if memory_value is None:
+                results.append(CitationResultItem(value=visible))
+                continue
             memory_content = (
                 json.dumps(memory_value, ensure_ascii=False)
-                if isinstance(memory_value, (dict, list))
+                if isinstance(memory_value, dict | list)
                 else str(memory_value)
             )
             if not memory_content.strip():
