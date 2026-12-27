@@ -55,6 +55,21 @@ def test_stream_parser_buffers_split_marker_and_emits_sources_once():
     assert third.citation_sources == []
 
 
+def test_many_markers_keep_literal_gaps_and_streamed_tail():
+    parser = CitationStreamParser(_registry())
+    first = parser.feed(
+        (f"[[{ONE_ID}]] / [[citation:{MISSING_ID}]] " * 256)
+        + f"[[{TWO_ID}]] text [[cita"
+    )
+    assert first.content == (
+        (f"[[citation:{ONE_ID}]] /  " * 256) + f"[[citation:{TWO_ID}]] text "
+    )
+    assert [source["id"] for source in first.citation_sources] == [ONE_ID, TWO_ID]
+    second = parser.feed(f"tion:{TWO_ID}]] done")
+    assert second.content == f"[[citation:{TWO_ID}]] done"
+    assert not second.citation_sources
+
+
 def test_stream_parser_preserves_ordinary_double_brackets():
     parser = CitationStreamParser(_registry())
 
