@@ -112,6 +112,24 @@ def test_protocol_fields_cannot_be_overridden_by_source_data():
     }
 
 
+@pytest.mark.parametrize("metadata_id", ["document-42", TWO_ID])
+def test_artifact_metadata_does_not_supply_an_unregistered_source_id(metadata_id):
+    source = CitationSource(
+        type="web",
+        source_key="one",
+        data={"id": metadata_id, "title": "Example"},
+    )
+
+    artifact = source.to_artifact_dict()
+    assert "id" not in artifact
+    restored = CitationSource.from_artifact_dict(artifact)
+    registered = CitationRegistry().register(restored)
+    assert registered.id == ONE_ID
+    assert registered.to_artifact_dict()["id"] == ONE_ID
+    assert registered.data["title"] == "Example"
+    assert source.data["id"] == metadata_id
+
+
 def test_filter_citations_applies_allowlist_without_execution_state():
     sources = [
         {"id": ONE_ID, "type": "web", "title": "Public"},
