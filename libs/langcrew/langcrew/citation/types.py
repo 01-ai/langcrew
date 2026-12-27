@@ -33,6 +33,9 @@ class CitationSource:
         }
         if self.id is not None:
             value["id"] = self.id
+        else:
+            # A provider's record ID is not a registered citation ID.
+            value.pop("id", None)
         return value
 
     @classmethod
